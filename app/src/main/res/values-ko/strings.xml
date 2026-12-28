@@ -107,7 +107,7 @@
     <string name="step_graphics">화면과 입력 장치 준비</string>
     <string name="step_services">차량 서비스 시작</string>
     <string name="step_home">홈 화면 시작</string>
-    <string name="step_apps">나머지 앱을 불러오는 중 — 홈 화면은 사용할 수 있습니다</string>
+    <string name="step_apps">나머지 앱을 불러오는 중 — 그동안 홈 화면이 느릴 수 있습니다</string>
     <string name="step_checks">펌웨어 점검</string>
     <string name="step_self_test">자가 진단 준비</string>
     <string name="boot_progress">%1$d/%2$d단계 · %3$d분 %4$02d초</string>

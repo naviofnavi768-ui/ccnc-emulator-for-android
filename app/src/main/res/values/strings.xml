@@ -107,7 +107,7 @@
     <string name="step_graphics">Preparing screen and input</string>
     <string name="step_services">Starting vehicle services</string>
     <string name="step_home">Starting the home screen</string>
-    <string name="step_apps">Loading the other applications — the home screen is ready to use</string>
+    <string name="step_apps">Loading the other applications — the home screen may be slow until then</string>
     <string name="step_checks">Checking the firmware</string>
     <string name="step_self_test">Preparing the self-test</string>
     <string name="boot_progress">Step %1$d of %2$d · %3$d min %4$02d s</string>
