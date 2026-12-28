@@ -30,8 +30,20 @@ fi
 
 adb shell run-as "$package" rm -rf files/screenshots
 log=$(mktemp)
-adb shell am instrument -w "${arguments[@]}" "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee "$log"
+adb shell am instrument -w -r "${arguments[@]}" "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee "$log" |
+    while IFS= read -r line; do
+        case $line in
+            'INSTRUMENTATION_STATUS: class='*) class=${line##*.} ;;
+            'INSTRUMENTATION_STATUS: test='*) test=${line#*test=} ;;
+            'INSTRUMENTATION_STATUS_CODE: 0') echo "passed   $class.$test" ;;
+            'INSTRUMENTATION_STATUS_CODE: -'[34]) echo "skipped  $class.$test" ;;
+            'INSTRUMENTATION_STATUS_CODE: -'*) echo "FAILED   $class.$test" ;;
+        esac
+    done
 rm -rf "$screenshots" && mkdir -p "$screenshots"
 adb exec-out run-as "$package" tar -c -C files/screenshots . | tar -x -C "$screenshots" || true
 # "am instrument" succeeds even when tests fail.
-grep -q '^OK (' "$log"
+if ! grep -q '^OK (' "$log"; then
+    cat "$log"
+    exit 1
+fi
