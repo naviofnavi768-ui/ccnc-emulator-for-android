@@ -1,0 +1,188 @@
+diff --git a/hw/core/machine.c b/hw/core/machine.c
+index 73b4d82..157117c 100644
+--- a/hw/core/machine.c
++++ b/hw/core/machine.c
+@@ -24,6 +24,7 @@
+ #include "qom/compat-properties.h"
+ #include "qom/object_interfaces.h"
+ #include "system/cpus.h"
++#include "system/cpu-timers.h"
+ #include "system/system.h"
+ #include "system/reset.h"
+ #include "system/runstate.h"
+@@ -376,6 +377,31 @@ static void machine_set_dump_guest_core(Object *obj, bool value, Error **errp)
+     ms->dump_guest_core = value;
+ }
+ 
++static void machine_get_clock_divisor(Object *obj, Visitor *v,
++                                      const char *name, void *opaque,
++                                      Error **errp)
++{
++    uint32_t value = cpu_get_clock_divisor();
++
++    visit_type_uint32(v, name, &value, errp);
++}
++
++static void machine_set_clock_divisor(Object *obj, Visitor *v,
++                                      const char *name, void *opaque,
++                                      Error **errp)
++{
++    uint32_t value;
++
++    if (!visit_type_uint32(v, name, &value, errp)) {
++        return;
++    }
++    if (value < 1 || value > 64) {
++        error_setg(errp, "%s must be between 1 and 64", name);
++        return;
++    }
++    cpu_set_clock_divisor(value);
++}
++
+ static bool machine_get_new_accel_vmfd_on_reset(Object *obj, Error **errp)
+ {
+     MachineState *ms = MACHINE(obj);
+@@ -1141,6 +1167,14 @@ static void machine_class_init(ObjectClass *oc, const void *data)
+     object_class_property_set_description(oc, "dump-guest-core",
+         "Include guest memory in a core dump");
+ 
++    object_class_property_add(oc, "x-clock-divisor", "uint32",
++        machine_get_clock_divisor, machine_set_clock_divisor,
++        NULL, NULL);
++    object_class_property_set_description(oc, "x-clock-divisor",
++        "Run the guest clock this many times slower than host time, so that "
++        "guest timeouts survive slow software emulation (TCG only; may be "
++        "changed at run time)");
++
+     object_class_property_add_bool(oc, "x-change-vmfd-on-reset",
+         machine_get_new_accel_vmfd_on_reset,
+         machine_set_new_accel_vmfd_on_reset);
+diff --git a/include/qemu/timer.h b/include/qemu/timer.h
+index 9a62ac8..62a19a4 100644
+--- a/include/qemu/timer.h
++++ b/include/qemu/timer.h
+@@ -200,6 +200,12 @@ int64_t qemu_clock_deadline_ns_all(QEMUClockType type, int attr_mask);
+  */
+ void qemu_clock_notify(QEMUClockType type);
+ 
++/*
++ * Host nanoseconds per guest nanosecond of the virtual clocks. Written only
++ * by cpu_set_clock_divisor(); stays 1 in tools.
++ */
++extern unsigned qemu_virtual_clock_divisor;
++
+ /**
+  * qemu_clock_enable:
+  * @type: the clock type
+diff --git a/include/system/cpu-timers.h b/include/system/cpu-timers.h
+index a1abed0..849e2e6 100644
+--- a/include/system/cpu-timers.h
++++ b/include/system/cpu-timers.h
+@@ -36,6 +36,18 @@ int64_t cpu_get_ticks(void);
+  */
+ int64_t cpu_get_clock(void);
+ 
++/*
++ * Run the guest-visible clock at 1/divisor of host time (1 = real time).
++ *
++ * Software emulation is much slower than the hardware a guest was tuned for,
++ * so its fixed timeouts and watchdogs expire before the work they guard is
++ * done. Slowing the virtual clock gives the guest proportionally more
++ * instructions per guest second. Time stays monotonic across a change.
++ * Caller must hold BQL.
++ */
++void cpu_set_clock_divisor(unsigned divisor);
++unsigned cpu_get_clock_divisor(void);
++
+ void qemu_timer_notify_cb(void *opaque, QEMUClockType type);
+ 
+ /* get/set VIRTUAL clock and VM elapsed ticks via the cpus accel interface */
+diff --git a/system/cpu-timers.c b/system/cpu-timers.c
+index 9919b46..c6e36f9 100644
+--- a/system/cpu-timers.c
++++ b/system/cpu-timers.c
+@@ -71,18 +71,48 @@ int64_t cpu_get_ticks(void)
+     return ticks;
+ }
+ 
++/* Host monotonic time as the guest experiences it. */
++static int64_t cpu_scaled_host_clock(void)
++{
++    return get_clock() / qemu_virtual_clock_divisor;
++}
++
+ int64_t cpu_get_clock_locked(void)
+ {
+     int64_t time;
+ 
+     time = timers_state.cpu_clock_offset;
+     if (timers_state.cpu_ticks_enabled) {
+-        time += get_clock();
++        time += cpu_scaled_host_clock();
+     }
+ 
+     return time;
+ }
+ 
++unsigned cpu_get_clock_divisor(void)
++{
++    return qatomic_read(&qemu_virtual_clock_divisor);
++}
++
++void cpu_set_clock_divisor(unsigned divisor)
++{
++    int64_t now;
++
++    assert(divisor);
++    seqlock_write_lock(&timers_state.vm_clock_seqlock,
++                       &timers_state.vm_clock_lock);
++    now = cpu_get_clock_locked();
++    qatomic_set(&qemu_virtual_clock_divisor, divisor);
++    if (timers_state.cpu_ticks_enabled) {
++        /* Continue from the same guest time at the new rate. */
++        timers_state.cpu_clock_offset = now - cpu_scaled_host_clock();
++    }
++    seqlock_write_unlock(&timers_state.vm_clock_seqlock,
++                         &timers_state.vm_clock_lock);
++    /* Host waits computed for the previous rate are no longer right. */
++    qemu_clock_notify(QEMU_CLOCK_VIRTUAL);
++}
++
+ /*
+  * Return the monotonic time elapsed in VM, i.e.,
+  * the time between vm_start and vm_stop
+@@ -110,7 +140,7 @@ void cpu_enable_ticks(void)
+                        &timers_state.vm_clock_lock);
+     if (!timers_state.cpu_ticks_enabled) {
+         timers_state.cpu_ticks_offset -= cpu_get_host_ticks();
+-        timers_state.cpu_clock_offset -= get_clock();
++        timers_state.cpu_clock_offset -= cpu_scaled_host_clock();
+         timers_state.cpu_ticks_enabled = 1;
+     }
+     seqlock_write_unlock(&timers_state.vm_clock_seqlock,
+diff --git a/util/qemu-timer.c b/util/qemu-timer.c
+index d93a020..a7399a5 100644
+--- a/util/qemu-timer.c
++++ b/util/qemu-timer.c
+@@ -57,6 +57,7 @@ typedef struct QEMUClock {
+ 
+ QEMUTimerListGroup main_loop_tlg;
+ static QEMUClock qemu_clocks[QEMU_CLOCK_MAX];
++unsigned qemu_virtual_clock_divisor = 1;
+ 
+ /* A QEMUTimerList is a list of timers attached to a clock. More
+  * than one QEMUTimerList can be attached to each clock, for instance
+@@ -241,6 +242,13 @@ int64_t timerlist_deadline_ns(QEMUTimerList *timer_list)
+         return 0;
+     }
+ 
++    if (timer_list->clock->type == QEMU_CLOCK_VIRTUAL ||
++        timer_list->clock->type == QEMU_CLOCK_VIRTUAL_RT) {
++        /* Callers wait in host time. */
++        int64_t divisor = qatomic_read(&qemu_virtual_clock_divisor);
++        delta = delta < INT64_MAX / divisor ? delta * divisor : INT64_MAX;
++    }
++
+     return delta;
+ }
+ 

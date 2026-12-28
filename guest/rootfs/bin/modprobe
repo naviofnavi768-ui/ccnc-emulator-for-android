@@ -1,0 +1,11 @@
+#!/bin/sh
+# Every driver this machine can use is part of the kernel, so there is nothing to
+# load. Report success for those and failure for anything else, as modprobe would.
+for name in "$@"; do
+    case $name in
+        -*) ;;
+        virtio_pci|virtio_blk|virtio_gpu|ext4|overlay|erofs|xhci_pci|usbhid|hid_generic|evdev|uinput) ;;
+        snd_hda_intel|snd_hda_codec_generic|usb_storage|sd_mod|vfat|exfat) ;;
+        *) echo "modprobe: $name is not in this kernel" >&2; exit 1 ;;
+    esac
+done

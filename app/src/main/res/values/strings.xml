@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ccNC Emulator</string>
+
+    <string name="action_start">Start dashboard</string>
+    <string name="action_run">Run</string>
+    <string name="action_close">Close</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_back">Back</string>
+    <string name="action_console">Console</string>
+    <string name="action_screen">Screen</string>
+    <string name="action_portrait">Turn upright</string>
+    <string name="action_landscape">Turn sideways</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_power_off">Power off</string>
+    <string name="action_background">Keep running</string>
+    <string name="action_send">Send</string>
+    <string name="action_copy">Copy log</string>
+
+    <string name="firmware_title">Firmware image</string>
+    <string name="firmware_none">Choose the ccNC root file system image (unencrypted ext4) that you prepared yourself. This app contains no firmware.</string>
+    <string name="firmware_checking">Checking…</string>
+    <string name="firmware_choose">Choose image</string>
+    <string name="firmware_change">Other image</string>
+    <string name="firmware_check">Check</string>
+    <string name="firmware_remove">Remove</string>
+
+    <string name="brand_title">Brand</string>
+    <string name="brand_saved">As saved</string>
+    <string name="brand_hyundai">Hyundai</string>
+    <string name="brand_kia">Kia</string>
+
+    <string name="machine_title">Virtual machine</string>
+    <string name="machine_software">Apps cannot use hardware virtualisation (KVM) on this device, so the processor is emulated in software. Starting takes minutes and the screen can be slow.</string>
+    <string name="machine_kvm">Uses hardware virtualisation (KVM).</string>
+    <string name="machine_memory">Memory</string>
+    <string name="machine_memory_note">The reference project uses 4 GB. With less, some applications may not start.</string>
+    <string name="machine_cpus">Processors</string>
+    <string name="machine_boot_clock">Clock speed while starting</string>
+    <string name="machine_boot_clock_note">Slow it down if the start-up fails with time-outs.</string>
+    <string name="machine_run_clock">Clock speed afterwards</string>
+    <string name="machine_run_clock_note">Anything but 1× slows down animations and sound.</string>
+
+    <string name="behaviour_title">Behaviour</string>
+    <string name="save_state">Save changes</string>
+    <string name="save_state_note">Keeps language and settings for the next start. The firmware image itself is never modified.</string>
+    <string name="saved_state_size">Saved changes: %1$s</string>
+    <string name="saved_state_reset">Reset</string>
+    <string name="saved_state_reset_title">Delete the saved changes?</string>
+    <string name="saved_state_reset_text">Languages, settings and files changed in this firmware are lost and it starts as new. The firmware image stays as it is.</string>
+    <string name="sound">Sound</string>
+    <string name="background_pause">Pause when not visible</string>
+    <string name="background_pause_note">Only after the start-up is complete.</string>
+    <string name="hide_pointer">Hide the mouse pointer after a touch</string>
+    <string name="frame_rate">Show screen updates per second</string>
+    <string name="usb_title">USB stick</string>
+    <string name="usb_note">Attaches a disk image (FAT, exFAT, ext4) as a read-only USB stick.</string>
+    <string name="usb_choose">Choose</string>
+    <string name="usb_remove">Detach</string>
+
+    <string name="tools_title">Diagnostics</string>
+    <string name="tool_self_test">Self-test</string>
+    <string name="tool_self_test_note">Tests screen, touch, keys and sound without any firmware.</string>
+    <string name="tool_compositor">Compositor only</string>
+    <string name="tool_compositor_note">Shows only the firmware\'s Weston with a sample window, to narrow down graphics problems.</string>
+    <string name="tool_shell">Shell only</string>
+    <string name="tool_shell_note">Opens the firmware\'s command line without graphics.</string>
+
+    <string name="check_title">Firmware check</string>
+    <string name="check_programs">Firmware programs run (ARM64)</string>
+    <string name="check_release">Firmware version</string>
+    <string name="check_applications">Dashboard applications</string>
+    <string name="check_python">Python for the helper services</string>
+    <string name="check_compositor">Original compositor</string>
+    <string name="check_read_only">Firmware image stays unchanged</string>
+    <string name="check_passed">You can try to start the dashboard with this firmware.</string>
+    <string name="check_failed">The check did not complete.</string>
+
+    <string name="problem_title">Cannot start</string>
+    <string name="problem_no_firmware">Choose a firmware image first.</string>
+    <string name="problem_no_payload">This build lacks the firmware compatibility layer (payload.img) and can only run the self-test. See the build instructions in the README.</string>
+    <string name="problem_usb">USB stick image: %1$s</string>
+    <string name="problem_unreadable">The file cannot be opened. If you moved or deleted it, choose it again.</string>
+    <string name="problem_stream">Files from this storage cannot be used as disks. Copy the file to the device or an SD card first.</string>
+    <string name="problem_empty">The file is empty or too small.</string>
+    <string name="problem_truncated">The file is incomplete: it should have %1$s but has %2$s. Copy it again.</string>
+    <string name="problem_sparse">This is an Android sparse image. Convert it to a plain ext4 image with simg2img.</string>
+    <string name="problem_compressed">This is a compressed archive. Unpack it and choose the ext4 image inside.</string>
+    <string name="problem_boot_image">This is a boot image with a kernel. Choose the root file system image, for example 1_gos1-fs_7_ext4.img.</string>
+    <string name="problem_whole_disk">This is an image of a whole disk with several partitions. Extract the root file system partition.</string>
+    <string name="problem_qcow2">qcow2 images that are encrypted or depend on another file cannot be used.</string>
+    <string name="problem_not_ext4">This is not an ext4 image. It may still be encrypted, or be another file.</string>
+
+    <string name="notification_channel">Running virtual machine</string>
+    <string name="notification_starting">Starting…</string>
+    <string name="notification_booting">Starting: %1$s</string>
+    <string name="notification_running">Running</string>
+    <string name="notification_paused">Paused</string>
+    <string name="notification_failed">There was an error during the start-up</string>
+    <string name="notification_stopping">Saving and switching off…</string>
+
+    <string name="step_kernel">Starting the virtual machine</string>
+    <string name="step_firmware">Attaching the firmware</string>
+    <string name="step_payload">Attaching the compatibility layer</string>
+    <string name="step_usb">Attaching the USB stick</string>
+    <string name="step_graphics">Preparing screen and input</string>
+    <string name="step_services">Starting vehicle services</string>
+    <string name="step_home">Starting the home screen</string>
+    <string name="step_apps">Loading the other applications — the home screen is ready to use</string>
+    <string name="step_checks">Checking the firmware</string>
+    <string name="step_self_test">Preparing the self-test</string>
+    <string name="boot_progress">Step %1$d of %2$d · %3$d min %4$02d s</string>
+    <string name="boot_note">The screen stays black for a while at first. Starting continues while you use other apps.</string>
+
+    <string name="key_home">Home</string>
+    <string name="key_media">Media</string>
+    <string name="key_phone">Phone</string>
+    <string name="key_audio">Audio</string>
+    <string name="key_settings">Settings</string>
+    <string name="key_welcome">Welcome</string>
+    <string name="key_goodbye">Goodbye</string>
+    <string name="key_tone">Test tone</string>
+    <string name="key_engineering">Engineering</string>
+
+    <string name="frames_per_second">Updates per second: %1$d</string>
+    <string name="guest_failure">There was an error during the start-up: %1$s</string>
+    <string name="crash_title">The virtual machine has ended</string>
+    <string name="crash_memory">Android probably ended it to free memory. Give it less memory in the settings, or close other apps, and start again.</string>
+    <string name="crash_unknown">QEMU ended without a message (code %1$d).</string>
+    <string name="power_off_title">Power off the virtual machine?</string>
+    <string name="power_off_text">Saving changes is switched off, so your changes will be lost.</string>
+    <string name="power_off_text_saved">Your changes are saved first.</string>
+    <string name="console_hint">Type a command, e.g. ccnc</string>
+
+    <string name="help_title">Help</string>
+    <string name="help_firmware_title">What you need</string>
+    <string name="help_firmware">This app does not imitate the screens. It is an emulator that runs the programs of an original ccNC firmware, which you prepare yourself, in a virtual machine.\n\nYou need one file: the unencrypted ext4 image of the root file system. The reference project calls it 1_gos1-fs_7_ext4.img; it has about 11.5 GiB. Copy it to the device, an SD card or USB storage and choose it with “Choose image”. The app opens it read-only and does not copy it.\n\nThe reference project was tested with version 001.002.260813 for Korea. Others may not work. The app neither downloads nor decrypts firmware.</string>
+    <string name="help_speed_title">Speed</string>
+    <string name="help_speed">On ordinary phones apps have no access to KVM, so every instruction is translated in software. Starting takes minutes, and touches and animations react more slowly than in a car.\n\nIf the start-up fails with messages like “did not become ready”, set the clock speed while starting to 1/8 or 1/16. If the machine suddenly ends, give it less memory.</string>
+    <string name="help_keys_title">Buttons</string>
+    <string name="help_keys">Home F1, Media F2, Phone F3, Audio F4, Settings F5, welcome animation F6, goodbye animation F7, test tone F8, engineering mode F9. They also work on a connected keyboard.\n\nIn the console, ccnc opens a shell inside the firmware.</string>
+    <string name="help_limits_title">What does not work</string>
+    <string name="help_limits">Everything that needs real hardware or servers: the vehicle network (CAN), radio, Bluetooth calls, maps and positioning, cameras, speech recognition and video playback. This is not a tool to install anything in a car or to control one.</string>
+    <string name="help_licences_title">Open source</string>
+    <string name="help_licences">Contains QEMU, Linux and BusyBox (GPL-2.0), GLib, libffi, PCRE2, Pixman, Mesa, LLVM and others. NOTICE.md and sources.lock.json in the app\'s repository say where to find the source code; the licences are below.\n\nHyundai, Kia and ccNC are trademarks of their owners. This app is not connected with Hyundai Motor Group.</string>
+</resources>

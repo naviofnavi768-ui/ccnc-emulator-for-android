@@ -1,0 +1,226 @@
+#!/bin/busybox sh
+# First process of the guest.
+#
+# Puts the user's ccNC root file system at /ccnc without ever writing to it, adds the
+# compatibility payload, starts the requested mode and then offers a shell on the
+# serial console. Lines starting with CCNC_ are read by the Android app, which in turn
+# sends requests ("poweroff", "clock") through the virtio port named ccnc.control.
+#
+# Disks are found by the serial number the app gives them, not by probe order:
+#   ccnc-firmware  the user's image, always attached read-only
+#   ccnc-state     optional qcow2 overlay of that image, holds saved changes
+#   ccnc-payload   EROFS image with the compatibility layer
+#
+# Kernel command line: ccnc.gui=ccnc|desktop ccnc.brand=hyundai|kia ccnc.state=1
+# ccnc.usb=1 ccnc.audio=1 ccnc.epoch=SECONDS ccnc.smoke=1 ccnc.selftest=1
+
+export PATH=/bin
+/bin/busybox mkdir -p /proc /sys /dev /run /firmware /payload /ccnc /scratch
+/bin/busybox mount -t proc proc /proc
+/bin/busybox --install -s /bin
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+mkdir -p /dev/pts
+mount -t devpts devpts /dev/pts
+mount -t tmpfs tmpfs /run
+exec </dev/ttyAMA0 >/dev/ttyAMA0 2>&1
+export TERM=vt100 HOME=/
+
+stage() { echo "CCNC_STAGE: $*"; }
+
+option() { # NAME: print the value of ccnc.NAME, fail if it is absent
+    for word in $(cat /proc/cmdline); do
+        case $word in ccnc."$1"=*) echo "${word#*=}"; return 0 ;; esac
+    done
+    return 1
+}
+
+console_shell() { setsid cttyhack sh -i; }
+
+power_off() {
+    # Let the firmware's services save what they hold. The reference project's
+    # scripts leave a file with the process number of each.
+    if ls /ccnc/run/ccnc-qemu/*.pid >/dev/null 2>&1; then
+        cat /ccnc/run/ccnc-qemu/*.pid | xargs kill 2>/dev/null
+        sleep 0.5
+    fi
+    sync
+    sleep 0.2
+    poweroff -f
+    while :; do sleep 1; done
+}
+
+set_clock() { # follow the real-time clock, which never slows down
+    now=$(date +%s)
+    real=$(cat /sys/class/rtc/rtc0/since_epoch 2>/dev/null) || return 1
+    [ $((real - now)) -lt 2 ] || date -u -s "@$real" >/dev/null
+}
+
+follow_clock() {
+    # The app can run the guest clock slower than real time so that time-outs survive
+    # software emulation. Catch up with the wall clock once start-up is over.
+    while set_clock; do sleep 60; done
+}
+
+follow_app() {
+    port=
+    tries=0
+    while [ -z "$port" ]; do
+        for entry in /sys/class/virtio-ports/*; do
+            [ "$(cat "$entry/name" 2>/dev/null)" != ccnc.control ] || port=/dev/${entry##*/}
+        done
+        [ $tries -lt 50 ] || return 0
+        tries=$((tries + 1))
+        sleep 0.1
+    done
+    while :; do
+        # The file ends whenever the app is not connected.
+        while read -r request; do
+            case $request in
+                poweroff) stage poweroff; power_off ;;
+                clock) set_clock ;;
+            esac
+        done <"$port"
+        sleep 0.5
+    done
+}
+
+fail() {
+    echo "CCNC_SETUP_FAILED: $*"
+    [ "$(option smoke)" != 1 ] || power_off
+    while :; do console_shell; sleep 0.2; done
+}
+
+disk() { # SERIAL: wait for the disk and print its device name
+    tries=0
+    while [ $tries -lt 50 ]; do
+        for entry in /sys/block/vd*; do
+            [ "$(cat "$entry/serial" 2>/dev/null)" != "$1" ] || { echo "/dev/${entry##*/}"; return 0; }
+        done
+        sleep 0.1
+        tries=$((tries + 1))
+    done
+    return 1
+}
+
+mount_firmware() {
+    stage firmware
+    firmware=$(disk ccnc-firmware) || fail "no firmware disk"
+    [ "$(cat "/sys/block/${firmware##*/}/ro")" = 1 ] || fail "the firmware disk must be read-only"
+    # noload: a journal left behind by the vehicle is ignored instead of replayed.
+    mount -t ext4 -o ro,noload "$firmware" /firmware || fail "the firmware image is not a mountable ext4 file system"
+    [ -d /firmware/ccos/apps ] && [ -d /firmware/ccos/services ] ||
+        fail "this ext4 image is not a ccNC root file system (no /ccos)"
+
+    if [ "$(option state)" = 1 ]; then
+        state=$(disk ccnc-state) || fail "no state disk"
+        mount -t ext4 -o rw,noatime "$state" /ccnc || fail "the saved state cannot be mounted; reset it in the app"
+        writes="saved in the state disk"
+    else
+        mount -t tmpfs -o size=768m tmpfs /scratch
+        mkdir /scratch/upper /scratch/work
+        mount -t overlay -o lowerdir=/firmware,upperdir=/scratch/upper,workdir=/scratch/work overlay /ccnc ||
+            fail "cannot create the temporary write layer"
+        writes="kept in memory until power off"
+    fi
+    for directory in proc sys dev run tmp; do mkdir -p "/ccnc/$directory"; done
+    mount --bind /proc /ccnc/proc
+    mount --bind /sys /ccnc/sys
+    mount --rbind /dev /ccnc/dev
+    mount -t tmpfs tmpfs /ccnc/run
+    mount -t tmpfs tmpfs /ccnc/tmp
+}
+
+mount_payload() {
+    stage payload
+    payload=$(disk ccnc-payload) || fail "no payload disk"
+    mount -t erofs -o ro "$payload" /payload || fail "the payload disk is damaged; reinstall the app"
+    mkdir -p /ccnc/opt/ccnc-qemu
+    mount --bind /payload/opt/ccnc-qemu /ccnc/opt/ccnc-qemu
+    # Small files that must appear among the firmware's own.
+    cp -a /payload/etc/. /ccnc/etc/
+    if [ "$(option audio)" = 1 ] && [ -f /payload/opt/ccnc-qemu/asound.conf ]; then
+        cp /payload/opt/ccnc-qemu/asound.conf /ccnc/etc/asound.conf
+    fi
+}
+
+mount_usb() {
+    [ "$(option usb)" = 1 ] || return 0
+    stage usb
+    tries=0
+    while [ ! -b /dev/sda ]; do
+        [ $tries -lt 100 ] || fail "the USB disk did not appear"
+        sleep 0.1
+        tries=$((tries + 1))
+    done
+    [ "$(cat /sys/block/sda/ro)" = 1 ] || fail "the USB disk must be read-only"
+    volume=/dev/sda
+    [ ! -b /dev/sda1 ] || volume=/dev/sda1
+    options=ro,nosuid,nodev,noexec
+    type=
+    for candidate in vfat exfat ext4; do
+        extra=
+        [ $candidate != ext4 ] || extra=,noload
+        mkdir -p /ccnc/run/media/USB_Front
+        if mount -t $candidate -o $options$extra $volume /ccnc/run/media/USB_Front 2>/dev/null; then
+            type=$candidate
+            break
+        fi
+    done
+    [ -n "$type" ] || fail "the USB image has no FAT, exFAT or ext4 volume"
+    mkdir -p /ccnc/run/ccnc-qemu
+    echo "$type" >/ccnc/run/ccnc-qemu/usb-fstype
+    echo "CCNC_USB_MOUNTED: $volume ($type)"
+}
+
+smoke_test() {
+    stage smoke
+    status=0
+    check() { # DESCRIPTION COMMAND...
+        name=$1; shift
+        if "$@" >/run/check.log 2>&1; then echo "ok: $name"; else echo "FAILED: $name"; cat /run/check.log; status=1; fi
+    }
+    check "firmware programs run (ARM64)" ccnc -c '[ "$(uname -m)" = aarch64 ]'
+    check "firmware release file" ccnc -c 'cat /etc/os-release'
+    check "applications directory" ccnc -c 'ls /ccos/apps/hmi/homehmi/homehmi || ls /ccos/apps'
+    check "Python for the lab services" ccnc -c 'python3 -c "from gi.repository import Gio, GLib"'
+    check "original compositor" ccnc -c 'command -v weston'
+    check "writes stay out of the firmware" sh -c \
+        'echo test >/ccnc/etc/.ccnc-write-test && [ ! -e /firmware/etc/.ccnc-write-test ] && rm /ccnc/etc/.ccnc-write-test'
+    ccnc -c '. /etc/os-release; echo "CCNC_FIRMWARE: ${PRETTY_NAME:-unknown}"'
+    [ $status -ne 0 ] || echo CCNC_USERSPACE_OK
+    echo "CCNC_SMOKE_EXIT=$status"
+    power_off
+}
+
+if epoch=$(option epoch); then date -u -s "@$epoch" >/dev/null; fi
+follow_app &
+
+if [ "$(option selftest)" = 1 ]; then
+    stage selftest
+    selftest || echo "CCNC_SELFTEST_FAILED: exit code $?"
+    while :; do console_shell; sleep 0.2; done
+fi
+
+mount_firmware
+mount_payload
+mount_usb
+[ "$(option smoke)" != 1 ] || smoke_test
+
+if option gui >/dev/null; then
+    stage graphics
+    sh /payload/graphics-init.sh || echo "CCNC_GRAPHICS_SETUP_FAILED: see the messages above"
+    stage ready
+    follow_clock &
+fi
+
+cat <<TEXT
+
+ccNC guest console
+  ccnc              shell inside the firmware
+  ccnc -c COMMAND   run one firmware command
+  /firmware         the original image (read-only)
+  /ccnc             the running system; changes are $writes
+  poweroff -f       switch the virtual machine off
+TEXT
+while :; do console_shell; sleep 0.2; done

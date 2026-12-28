@@ -1,0 +1,89 @@
+{
+  "_comment": "Every third-party input of the build. Archives are verified by SHA-256, git sources by commit id. Candidates are tried in order.",
+  "qemu": {
+    "version": "11.1.4",
+    "git": {
+      "commit": "d82d183997549b1c62836a19621dad1cb48fbaf5",
+      "tag": "v11.1.4",
+      "remotes": [
+        "https://gitlab.com/qemu-project/qemu.git",
+        "https://github.com/qemu/qemu.git"
+      ]
+    }
+  },
+  "libffi": {
+    "version": "3.4.7",
+    "archive": [
+      {
+        "url": "https://github.com/libffi/libffi/releases/download/v3.4.7/libffi-3.4.7.tar.gz",
+        "sha256": "138607dee268bdecf374adf9144c00e839e38541f75f24a1fcf18b78fda48b2d"
+      }
+    ]
+  },
+  "pcre2": {
+    "version": "10.45",
+    "archive": [
+      {
+        "url": "https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.45/pcre2-10.45.tar.bz2",
+        "sha256": "21547f3516120c75597e5b30a992e27a592a31950b5140e7b8bfde3f192033c4"
+      }
+    ]
+  },
+  "proxy-libintl": {
+    "version": "0.5",
+    "archive": [
+      {
+        "url": "https://github.com/frida/proxy-libintl/archive/refs/tags/0.5.tar.gz",
+        "sha256": "f7a1cbd7579baaf575c66f9d99fb6295e9b0684a28b095967cfda17857595303"
+      }
+    ]
+  },
+  "glib": {
+    "version": "2.86.0",
+    "archive": [
+      {
+        "url": "https://download.gnome.org/sources/glib/2.86/glib-2.86.0.tar.xz",
+        "sha256": "b5739972d737cfb0d6fd1e7f163dfe650e2e03740bb3b8d408e4d1faea580d6d"
+      },
+      {
+        "url": "http://archive.ubuntu.com/ubuntu/pool/main/g/glib2.0/glib2.0_2.86.0.orig.tar.xz",
+        "sha256": "b5739972d737cfb0d6fd1e7f163dfe650e2e03740bb3b8d408e4d1faea580d6d"
+      }
+    ]
+  },
+  "pixman": {
+    "version": "0.44.0",
+    "archive": [
+      {
+        "url": "https://www.cairographics.org/releases/pixman-0.44.0.tar.gz",
+        "sha256": "89a4c1e1e45e0b23dffe708202cb2eaffde0fe3727d7692b2e1739fec78a7dac"
+      },
+      {
+        "url": "http://archive.ubuntu.com/ubuntu/pool/main/p/pixman/pixman_0.44.0.orig.tar.gz",
+        "sha256": "89a4c1e1e45e0b23dffe708202cb2eaffde0fe3727d7692b2e1739fec78a7dac"
+      }
+    ]
+  },
+  "linux": {
+    "version": "6.12.123",
+    "archive": [
+      {
+        "url": "https://codeload.github.com/gregkh/linux/tar.gz/refs/tags/v6.12.123",
+        "sha256": "be407949e138aa08b228bf114269492b69b2692a194207c8db92b1d137b03afe"
+      }
+    ]
+  },
+  "busybox": {
+    "version": "1.37.0",
+    "archive": [
+      {
+        "url": "https://busybox.net/downloads/busybox-1.37.0.tar.bz2",
+        "sha256": "3311dff32e746499f4df0d5df04d7eb396382d7e108bb9250e7b519b837043a4"
+      },
+      {
+        "url": "http://archive.ubuntu.com/ubuntu/pool/main/b/busybox/busybox_1.37.0.orig.tar.bz2",
+        "sha256": "3311dff32e746499f4df0d5df04d7eb396382d7e108bb9250e7b519b837043a4"
+      }
+    ]
+  }
+}

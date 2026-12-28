@@ -1,0 +1,29 @@
+diff --git a/ui/vnc.c b/ui/vnc.c
+index 656768f..b9bc431 100644
+--- a/ui/vnc.c
++++ b/ui/vnc.c
+@@ -60,7 +60,11 @@
+ 
+ #define VNC_REFRESH_INTERVAL_BASE GUI_REFRESH_INTERVAL_DEFAULT
+ #define VNC_REFRESH_INTERVAL_INC  50
+-#define VNC_REFRESH_INTERVAL_MAX  GUI_REFRESH_INTERVAL_IDLE
++/*
++ * The viewer is a touch screen in the same device: a still picture must react to
++ * the next touch at once, not after an idle interval of several seconds.
++ */
++#define VNC_REFRESH_INTERVAL_MAX  100
+ static const struct timeval VNC_REFRESH_STATS = { 0, 500000 };
+ static const struct timeval VNC_REFRESH_LOSSY = { 2, 0 };
+ 
+@@ -3272,10 +3276,7 @@ static void vnc_refresh(DisplayChangeListener *dcl)
+     }
+ 
+     if (has_dirty && rects) {
+-        vd->dcl.update_interval /= 2;
+-        if (vd->dcl.update_interval < VNC_REFRESH_INTERVAL_BASE) {
+-            vd->dcl.update_interval = VNC_REFRESH_INTERVAL_BASE;
+-        }
++        vd->dcl.update_interval = VNC_REFRESH_INTERVAL_BASE;
+     } else {
+         vd->dcl.update_interval += VNC_REFRESH_INTERVAL_INC;
+         if (vd->dcl.update_interval > VNC_REFRESH_INTERVAL_MAX) {

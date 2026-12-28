@@ -1,0 +1,4 @@
+#!/bin/sh
+# Shell (or, with -c, a single command) inside the ccNC firmware.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+exec /bin/chroot /ccnc /bin/sh "$@"

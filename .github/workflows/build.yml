@@ -1,0 +1,137 @@
+name: Build
+
+on:
+  push:
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NDK: 28.2.13676358
+
+jobs:
+  app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends \
+            gcc-aarch64-linux-gnu libc6-dev-arm64-cross flex bison bc libssl-dev libelf-dev clang lld erofs-utils e2fsprogs \
+            pkg-config python3-venv libglib2.0-dev libpixman-1-dev
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" >/dev/null
+
+      # QEMU and the kernel change rarely and take most of the time.
+      - name: Look for an earlier build of QEMU
+        id: native
+        uses: actions/cache/restore@v5
+        with:
+          key: native-${{ hashFiles('native/**', 'sources.lock.json') }}
+          path: &native |
+            app/src/main/jniLibs
+            app/src/main/assets/qemu
+            app/src/main/assets/licences/*
+            !app/src/main/assets/licences/Kotlin and AndroidX.txt
+            .work/native/host/qemu/qemu-system-aarch64
+            .work/native/host/qemu/qemu-img
+      - name: Build QEMU
+        if: steps.native.outputs.cache-hit != 'true'
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK" native/build.sh arm64-v8a x86_64 host
+      - if: steps.native.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          key: ${{ steps.native.outputs.cache-primary-key }}
+          path: *native
+
+      - name: Look for an earlier build of the guest
+        id: guest
+        uses: actions/cache/restore@v5
+        with:
+          key: guest-${{ hashFiles('guest/**', 'sources.lock.json', 'third_party/**') }}
+          path: &guest |
+            app/src/main/assets/guest/kernel.img
+            app/src/main/assets/guest/initramfs.img
+            app/src/main/assets/licences/*
+            !app/src/main/assets/licences/Kotlin and AndroidX.txt
+            .work/payload.img
+      - name: Build the guest
+        if: steps.guest.outputs.cache-hit != 'true'
+        run: |
+          guest/build-guest.sh kernel initramfs payload
+          mv app/src/main/assets/guest/payload.img .work/
+      - if: steps.guest.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          key: ${{ steps.guest.outputs.cache-primary-key }}
+          path: *guest
+
+      - name: Check and test the app
+        run: ./gradlew --no-daemon :app:lintDebug :app:testDebugUnitTest :core:test
+
+      # Anyone can download what a public repository's workflow uploads. The reference
+      # project has no licence, so the parts made from it are left out there.
+      - name: Add the compatibility layer
+        if: github.event.repository.private
+        run: cp .work/payload.img app/src/main/assets/guest/
+      - name: Package the app
+        run: ./gradlew --no-daemon :app:assembleRelease
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ github.event.repository.private && 'app' || 'app-without-compatibility-layer' }}
+          path: app/build/outputs/apk/release/*.apk
+
+      - name: Boot the guest on this computer
+        env:
+          CCNC_TEST_QEMU: ${{ github.workspace }}/.work/native/host/qemu/qemu-system-aarch64
+          CCNC_TEST_FIRMWARE: ${{ github.workspace }}/.work/mock.img
+          CCNC_TEST_PAYLOAD: ${{ github.workspace }}/.work/payload.img
+        run: |
+          tests/mock-firmware/build.py .work/mock.img
+          ./gradlew --no-daemon :core:test --tests '*GuestIntegrationTest'
+
+      - name: Package the app for the device test
+        run: |
+          cp .work/payload.img app/src/main/assets/guest/
+          ./gradlew --no-daemon -Pccnc.abis=x86_64 :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Use the app on an Android device
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          profile: pixel_6
+          cores: 4
+          ram-size: 6144M
+          disk-size: 8G
+          disable-animations: true
+          script: tests/device/run.sh .work/mock.img
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: screenshots
+          path: |
+            core/build/screenshots
+            app/build/screenshots
+          if-no-files-found: ignore

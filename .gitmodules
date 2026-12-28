@@ -1,0 +1,3 @@
+[submodule "ccnc-emulator"]
+	path = third_party/ccnc-emulator
+	url = https://github.com/kjwamlex/Hyundai_Kia_ccNC_Emulator.git

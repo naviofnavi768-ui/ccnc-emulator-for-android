@@ -1,0 +1,25 @@
+# Gradle and Android Studio
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+captures/
+
+# Built by native/build.sh and guest/build-guest.sh
+.work/
+/app/src/main/jniLibs/
+/app/src/main/assets/guest/
+/app/src/main/assets/qemu/
+/app/src/main/assets/licences/*
+!/app/src/main/assets/licences/Kotlin and AndroidX.txt
+
+# Never publish firmware, disk images or signing keys
+*.img
+*.qcow2
+*.ext4
+*.jks
+*.keystore
+
+__pycache__/
