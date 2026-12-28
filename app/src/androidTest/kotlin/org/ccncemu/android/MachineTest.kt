@@ -3,6 +3,7 @@ package org.ccncemu.android
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import android.view.SurfaceView
 import android.view.View
@@ -29,6 +30,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.regex.Pattern
 
 /**
  * Uses the installed app like a person would: starts QEMU, touches the picture, reads the console.
@@ -73,14 +75,26 @@ class MachineTest {
             val session = controller.session.value
             if (SystemClock.elapsedRealtime() > end || session?.status?.value?.phase == VmPhase.STOPPED) {
                 save("failure")
-                throw AssertionError("no $description; ${controller.problem.value}; ${session?.status?.value}\n" + session?.console?.snapshot()?.takeLast(40)?.joinToString("\n"))
+                throw AssertionError(
+                    "no $description; ${controller.problem.value}; ${session?.status?.value}; windows: ${windows()}\n" +
+                        session?.console?.snapshot()?.takeLast(40)?.joinToString("\n"),
+                )
             }
             Thread.sleep(50)
         }
     }
 
+    private fun windows() = Regex("""Window #\d+ Window\{\S+ \S+ (\S+)\}""").findAll(device.executeShellCommand("dumpsys window windows")).map { it.groupValues[1] }.toList()
+
+    /** Android explains the full screen once to everyone, in a window that keeps all touches to itself. */
+    private fun confirmFullScreen() {
+        if (Settings.Secure.getString(context.contentResolver, "immersive_mode_confirmations") == "confirmed") return
+        device.wait(Until.findObject(By.res(Pattern.compile(".*:id/ok"))), 5000)?.click()
+    }
+
     private fun started(mode: BootMode, seconds: Int): VmSession {
         await("machine", 60) { controller.session.value != null }
+        confirmFullScreen()
         val session = controller.session.value!!
         assertEquals(mode, session.config.mode)
         await("start of $mode", seconds) { session.status.value.phase == VmPhase.READY }
@@ -160,7 +174,6 @@ class MachineTest {
         application.settings.update {
             it.copy(
                 firmware = Document("file://$path", "mock.img"), brand = Brand.KIA, memoryMib = 2048, saveState = true, showFrameRate = true,
-                bootClockDivisor = if (slowness > 1) 8 else it.bootClockDivisor,
             )
         }
         find(R.string.firmware_check)

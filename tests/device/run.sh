@@ -6,15 +6,15 @@
 #
 # Without an image from tests/mock-firmware only the parts that need no firmware are
 # tested. SLOWNESS multiplies all time limits, for devices without hardware acceleration.
-# Screenshots end up in app/build/screenshots/device.
+# Screenshots end up in app/build/screenshots/device-API_LEVEL.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 package=org.ccncemu.android
-screenshots=$root/app/build/screenshots/device
 arguments=(-e slowness "${SLOWNESS:-1}")
 
 adb wait-for-device
+screenshots=$root/app/build/screenshots/device-$(adb shell getprop ro.build.version.sdk)
 # -g answers the question for permission to show notifications, which would cover the app.
 adb install -r -g "$root/app/build/outputs/apk/debug/app-debug.apk"
 adb install -r -g "$root/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"

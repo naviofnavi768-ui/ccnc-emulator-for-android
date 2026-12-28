@@ -107,6 +107,7 @@ jobs:
           ./gradlew --no-daemon :core:test --tests '*GuestIntegrationTest'
 
       - name: Package the app for the device test
+        id: device
         run: |
           cp .work/payload.img app/src/main/assets/guest/
           ./gradlew --no-daemon -Pccnc.abis=x86_64 :app:assembleDebug :app:assembleDebugAndroidTest
@@ -115,12 +116,25 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Use the app on an Android device
+      - name: Use the app on the oldest supported Android
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 30
           arch: x86_64
           target: default
+          profile: pixel_6
+          cores: 4
+          ram-size: 6144M
+          disk-size: 8G
+          disable-animations: true
+          script: tests/device/run.sh .work/mock.img
+      - name: Use the app on the newest Android
+        if: ${{ !cancelled() && steps.device.outcome == 'success' }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
           profile: pixel_6
           cores: 4
           ram-size: 6144M
