@@ -82,6 +82,11 @@ jobs:
           key: ${{ steps.guest.outputs.cache-primary-key }}
           path: *guest
 
+      # Robolectric downloads Android during the tests, past the cache of Gradle.
+      - uses: actions/cache@v5
+        with:
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          path: ~/.m2/repository/org/robolectric
       - name: Check and test the app
         run: ./gradlew --no-daemon :app:lintDebug :app:testDebugUnitTest :core:test
 
