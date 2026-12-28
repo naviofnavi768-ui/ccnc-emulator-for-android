@@ -182,17 +182,15 @@ install_abi() {
     ls -l "$jni"
 }
 
-prepare_sources
-[ $# -gt 0 ] || set -- arm64-v8a
-for requested in "$@"; do
-    if [ "$requested" = host ]; then
+build_target() { # ABI or "host"
+    if [ "$1" = host ]; then
         # Uses the distribution's glib and pixman (libglib2.0-dev, libpixman-1-dev).
         abi=host out=$work/host
         build_qemu
         ls -l "$out/qemu/qemu-system-aarch64" "$out/qemu/qemu-img"
-        continue
+        return
     fi
-    setup_abi "$requested"
+    setup_abi "$1"
     build_autotools libffi --disable-docs --disable-multi-os-directory
     build_autotools pcre2 --disable-pcre2grep-libz --disable-pcre2grep-libbz2 --disable-jit
     build_meson glib -Dtests=false -Dselinux=disabled -Dxattr=false -Dlibmount=disabled \
@@ -204,6 +202,13 @@ for requested in "$@"; do
     build_qemu --cross-prefix= --cc="$CC" --cxx="$CXX" --host-cc=cc \
         --extra-cflags="-O2" --extra-ldflags="$page_flags" $accel
     install_abi
+}
+
+prepare_sources
+[ $# -gt 0 ] || set -- arm64-v8a
+for requested in "$@"; do
+    # In a subshell, because the compiler variables of one target must not reach the next.
+    (build_target "$requested")
 done
 
 # QEMU's VNC server resolves key symbols through this file at start-up.
