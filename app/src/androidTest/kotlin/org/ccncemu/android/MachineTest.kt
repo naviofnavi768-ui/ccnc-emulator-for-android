@@ -2,6 +2,7 @@ package org.ccncemu.android
 
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
@@ -37,6 +38,7 @@ import java.util.regex.Pattern
  *
  * Instrumentation arguments:
  *   firmware  path of an image made by tests/mock-firmware, readable by the app
+ *   document  name of a copy of it in the Download folder
  *   slowness  factor for all time limits, for devices without hardware acceleration
  */
 @RunWith(AndroidJUnit4::class)
@@ -123,7 +125,7 @@ class MachineTest {
 
     private fun save(name: String) {
         val bitmap = instrumentation.uiAutomation.takeScreenshot() ?: return
-        val directory = File(context.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
+        val directory = File(context.filesDir, "screenshots").apply { mkdirs() }
         File(directory, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
@@ -167,7 +169,7 @@ class MachineTest {
         return device.findObjects(By.text(text(R.string.action_run))).minBy { kotlin.math.abs(it.visibleBounds.centerY() - row.centerY()) }
     }
 
-    /** Chooses the mock firmware as if the user had picked it. */
+    /** Sets the mock firmware without Android's file chooser, which not every test device has. */
     private fun chooseMockFirmware() {
         val path = arguments.getString("firmware")
         assumeTrue("pass -e firmware PATH", path != null)
@@ -179,17 +181,36 @@ class MachineTest {
         find(R.string.firmware_check)
     }
 
-    @Test
-    fun checksMockFirmware() {
-        chooseMockFirmware()
+    private fun checkFirmware() {
         find(R.string.firmware_check).click()
         await("machine", 60) { controller.session.value != null }
         await("result", 90) { controller.session.value!!.status.value.phase == VmPhase.STOPPED }
         val session = controller.session.value!!
         assertEquals(session.console.snapshot().joinToString("\n"), true, session.status.value.checksPassed)
         find(R.string.check_passed)
-        save("check")
         find(R.string.action_close).click()
+    }
+
+    @Test
+    fun checksMockFirmware() {
+        chooseMockFirmware()
+        checkFirmware()
+    }
+
+    /** The way that every real image takes: Android's file chooser and the descriptor that it grants. */
+    @Test
+    fun checksDocumentFromFileChooser() {
+        val name = arguments.getString("document")
+        assumeTrue("pass -e document NAME", name != null)
+        application.settings.update { it.copy(firmware = null) }
+        find(R.string.firmware_choose).click()
+        val entry = device.wait(Until.findObject(By.text(name!!)), 30_000L * slowness)
+        save("file-chooser")
+        checkNotNull(entry) { "the file chooser does not show $name; ${windows()}" }.click()
+        find(R.string.firmware_check)
+        assertEquals("content", Uri.parse(application.settings.settings.value.firmware!!.uri).scheme)
+        checkFirmware()
+        save("checked")
     }
 
     @Test

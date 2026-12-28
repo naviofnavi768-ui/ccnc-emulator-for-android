@@ -1,11 +1,15 @@
 package org.ccncemu.android.ui
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.provider.DocumentsContract
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
@@ -94,6 +98,18 @@ interface SetupActions {
     fun dismissProblem()
 }
 
+/** Opens the file chooser at the current document or in the downloads; by itself it starts with recent files, where a copied image is missing. */
+private object ChooseDocument : ActivityResultContract<Document?, Uri?>() {
+    private val chooser = ActivityResultContracts.OpenDocument()
+
+    override fun createIntent(context: Context, input: Document?): Intent = chooser.createIntent(context, arrayOf("*/*")).putExtra(
+        DocumentsContract.EXTRA_INITIAL_URI,
+        input?.uri?.toUri() ?: DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:${Environment.DIRECTORY_DOWNLOADS}"),
+    )
+
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri? = chooser.parseResult(resultCode, intent)
+}
+
 @Composable
 fun SetupRoute(controller: VmController, store: SettingsStore) {
     val context = LocalContext.current
@@ -116,14 +132,14 @@ fun SetupRoute(controller: VmController, store: SettingsStore) {
         }
     }
 
-    val firmwarePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val firmwarePicker = rememberLauncherForActivityResult(ChooseDocument) { uri ->
         if (uri != null) {
             if (settings.firmware?.uri != uri.toString()) forget(settings.firmware)
             val document = remember(uri)
             store.update { it.copy(firmware = document) }
         }
     }
-    val usbPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val usbPicker = rememberLauncherForActivityResult(ChooseDocument) { uri ->
         if (uri != null) {
             if (settings.usb?.uri != uri.toString()) forget(settings.usb)
             val document = remember(uri)
@@ -133,12 +149,12 @@ fun SetupRoute(controller: VmController, store: SettingsStore) {
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     val actions = object : SetupActions {
-        override fun chooseFirmware() = firmwarePicker.launch(arrayOf("*/*"))
+        override fun chooseFirmware() = firmwarePicker.launch(settings.firmware)
         override fun forgetFirmware() {
             forget(settings.firmware)
             store.update { it.copy(firmware = null) }
         }
-        override fun chooseUsb() = usbPicker.launch(arrayOf("*/*"))
+        override fun chooseUsb() = usbPicker.launch(settings.usb)
         override fun change(change: (Settings) -> Settings) {
             val before = store.settings.value.usb
             store.update(change)

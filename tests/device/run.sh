@@ -22,11 +22,16 @@ if [ $# -gt 0 ]; then
     adb push "$1" /data/local/tmp/mock.img
     adb shell chmod 644 /data/local/tmp/mock.img
     arguments+=(-e firmware /data/local/tmp/mock.img)
+    if [[ $(adb shell pm list packages) == *documentsui* ]]; then
+        adb shell cp /data/local/tmp/mock.img /sdcard/Download/ccnc-mock.img
+        arguments+=(-e document ccnc-mock.img)
+    fi
 fi
 
+adb shell run-as "$package" rm -rf files/screenshots
 log=$(mktemp)
 adb shell am instrument -w "${arguments[@]}" "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee "$log"
 rm -rf "$screenshots" && mkdir -p "$screenshots"
-adb pull "/sdcard/Android/data/$package/files/screenshots/." "$screenshots" || true
+adb exec-out run-as "$package" tar -c -C files/screenshots . | tar -x -C "$screenshots" || true
 # "am instrument" succeeds even when tests fail.
 grep -q '^OK (' "$log"
