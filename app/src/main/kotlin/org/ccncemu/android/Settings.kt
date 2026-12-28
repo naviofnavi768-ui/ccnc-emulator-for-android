@@ -22,7 +22,7 @@ data class Settings(
     val saveState: Boolean = true,
     val sound: Boolean = true,
     /** See VmConfig.clockDivisor; during the start-up and afterwards. */
-    val bootClockDivisor: Int = 4,
+    val bootClockDivisor: Int = 8,
     val runClockDivisor: Int = 1,
     val pauseInBackground: Boolean = true,
     val hidePointer: Boolean = true,

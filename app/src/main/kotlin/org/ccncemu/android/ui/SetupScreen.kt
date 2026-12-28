@@ -291,7 +291,7 @@ private fun MachineCard(state: SetupState, actions: SetupActions) = Section(R.st
     }
 }
 
-private val CLOCK_DIVISORS = listOf(1, 2, 4, 8, 16)
+private val CLOCK_DIVISORS = listOf(1, 2, 4, 8, 16, 32)
 
 private fun gibibytes(mebibytes: Int) = "${(mebibytes / 1024.0).toString().removeSuffix(".0")} GB"
 

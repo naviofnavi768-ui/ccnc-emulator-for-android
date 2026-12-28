@@ -98,6 +98,8 @@ fun MachineRoute(session: VmSession, controller: VmController, store: SettingsSt
             frameRate = (session.screen.updates - before).toInt()
         }
     }
+    // The guest shows its pointer from the start, long before the first touch.
+    LaunchedEffect(status.screenUsable) { if (status.screenUsable && settings.hidePointer) session.hidePointer() }
     LaunchedEffect(status.phase, status.crash) {
         if (status.phase == VmPhase.STOPPED && status.crash == null) controller.dismiss()
     }
